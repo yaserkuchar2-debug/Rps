@@ -1,0 +1,52 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
+
+      - name: Arrange files
+        run: |
+          if [ ! -d src ]; then
+            mkdir -p src/main/java/com/example/rpsstats src/main/resources
+            shopt -s nullglob
+            files=(./*.java)
+            if [ ${#files[@]} -gt 0 ]; then
+              mv "${files[@]}" src/main/java/com/example/rpsstats/
+            fi
+            if [ -f fabric.mod.json ]; then
+              mv fabric.mod.json src/main/resources/
+            fi
+          fi
+
+      - name: Build the mod
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew build --no-daemon
+          else
+            gradle build --no-daemon
+          fi
+
+      - name: Upload the jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: rps-stats-jar
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+            !build/libs/*-dev.jar
